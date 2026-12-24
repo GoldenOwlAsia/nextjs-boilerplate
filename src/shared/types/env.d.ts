@@ -14,5 +14,19 @@ declare namespace NodeJS {
     readonly NEXT_PUBLIC_SITE_URL?: string;
     /** Absolute backend origin used during SSR. Never exposed to the browser. */
     readonly API_BASE_URL?: string;
+    /** Sentry DSN. Public by design; unset disables error reporting. */
+    readonly NEXT_PUBLIC_SENTRY_DSN?: string;
+    /** Environment name shown in Sentry, e.g. `staging`. */
+    readonly NEXT_PUBLIC_SENTRY_ENVIRONMENT?: string;
+    /** Build only, secret: uploads source maps. Set it in the CI/deploy secrets. */
+    readonly SENTRY_AUTH_TOKEN?: string;
+    /** Build only: Sentry organization slug. */
+    readonly SENTRY_ORG?: string;
+    /** Build only: Sentry project slug. */
+    readonly SENTRY_PROJECT?: string;
+    /** Set by CI providers. */
+    readonly CI?: string;
+    /** Set by Next.js. */
+    readonly NEXT_RUNTIME?: 'nodejs' | 'edge';
   }
 }

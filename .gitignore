@@ -44,3 +44,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# claude code: settings.json is shared, personal overrides are not
+.claude/settings.local.json

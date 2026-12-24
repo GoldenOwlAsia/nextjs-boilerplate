@@ -1,6 +1,12 @@
 import { type NextRequest } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
 
 import { env } from '@/shared/config/env';
+import {
+  InvalidProxyPathError,
+  isCrossOriginWrite,
+  resolveProxyTarget,
+} from '@/shared/lib/proxy-policy';
 
 /**
  * Backend-for-frontend proxy.
@@ -12,6 +18,8 @@ import { env } from '@/shared/config/env';
  *
  * Deliberately built on `fetch`, not the axios client: this is transport
  * plumbing, and it must not inherit interceptors that reshape errors.
+ *
+ * What it refuses to forward is decided in `@/shared/lib/proxy-policy`.
  */
 export const dynamic = 'force-dynamic';
 
@@ -33,35 +41,6 @@ const HOP_BY_HOP = new Set([
 
 const METHODS_WITHOUT_BODY = new Set(['GET', 'HEAD']);
 
-/**
- * Exported for testing. Rejects anything that would let a caller aim the proxy
- * somewhere other than the configured backend.
- */
-export const resolveProxyTarget = (
-  backendBaseUrl: string,
-  segments: string[],
-  search: string,
-  requestOrigin: string,
-): URL => {
-  if (segments.some((segment) => segment === '..' || segment === '.')) {
-    throw new Error('Path traversal is not allowed');
-  }
-
-  const base = backendBaseUrl.replace(/\/+$/, '');
-  const target = new URL(`${base}/${segments.join('/')}`);
-
-  if (target.origin === requestOrigin) {
-    throw new Error(
-      `API_BASE_URL (${backendBaseUrl}) points back at this app — the proxy would call itself. ` +
-        'Point it at the backend.',
-    );
-  }
-
-  target.search = search;
-
-  return target;
-};
-
 const filterHeaders = (headers: Headers): Headers => {
   const result = new Headers();
 
@@ -73,6 +52,10 @@ const filterHeaders = (headers: Headers): Headers => {
 };
 
 const proxy = async (request: NextRequest, context: RouteContext<'/api/[...path]'>) => {
+  if (isCrossOriginWrite(request.method, request.headers)) {
+    return Response.json({ message: 'Cross-origin request refused' }, { status: 403 });
+  }
+
   const { path } = await context.params;
 
   let target: URL;
@@ -85,7 +68,14 @@ const proxy = async (request: NextRequest, context: RouteContext<'/api/[...path]
       request.nextUrl.origin,
     );
   } catch (error) {
+    // Not reported: any visitor can trigger it, and that would burn the Sentry quota.
+    if (error instanceof InvalidProxyPathError) {
+      return Response.json({ message: 'Invalid path' }, { status: 400 });
+    }
+
     console.error('[api proxy]', error);
+    // Handled here, so `onRequestError` never sees it.
+    Sentry.captureException(error);
 
     return Response.json({ message: 'Proxy is misconfigured' }, { status: 500 });
   }
@@ -114,6 +104,7 @@ const proxy = async (request: NextRequest, context: RouteContext<'/api/[...path]
     });
   } catch (error) {
     console.error('[api proxy] upstream request failed', error);
+    Sentry.captureException(error);
 
     return Response.json({ message: 'Upstream request failed' }, { status: 502 });
   }

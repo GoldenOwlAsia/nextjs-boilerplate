@@ -31,4 +31,16 @@ describe('validateEnv', () => {
 
     expect(() => validateEnv()).toThrow(/API_BASE_URL/);
   });
+
+  it('accepts an empty Sentry DSN — copied from .env.example and not filled in', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', '');
+
+    expect(() => validateEnv()).not.toThrow();
+  });
+
+  it('rejects a malformed Sentry DSN', () => {
+    vi.stubEnv('NEXT_PUBLIC_SENTRY_DSN', 'my-project');
+
+    expect(() => validateEnv()).toThrow(/NEXT_PUBLIC_SENTRY_DSN/);
+  });
 });

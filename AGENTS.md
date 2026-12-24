@@ -10,8 +10,21 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Project rules
 
-Package manager is **pnpm**, Node **22** (`.nvmrc` — the unit suite does not run on Node 20). Run
-`pnpm check` (typecheck + lint + format + unit tests) before declaring work done; `pnpm test:e2e` when
+Single source of rules for every AI agent; `CLAUDE.md` and `GEMINI.md` only point here. Before a task,
+read [docs/project.md](./docs/project.md) and follow [docs/ai-workflow.md](./docs/ai-workflow.md).
+
+Three rules come first:
+
+1. **One pattern.** Copy the reference code named in [docs/conventions.md](./docs/conventions.md)
+   (`src/modules/trip/`, `src/features/trip-search/`). Never introduce a second way of doing something,
+   and never disable or loosen a lint rule to get past it.
+2. **Docs match the code.** Update the docs in the same change as the code, using the table in
+   [docs/ai-workflow.md](./docs/ai-workflow.md#3-keep-the-docs-true), and compare the text with the
+   final code. If you find docs that are already wrong, say so.
+3. **The person is the author.** Commit only when asked, with no `Co-Authored-By` trailer.
+
+Package manager is **pnpm**, Node **26** (`.nvmrc`). Run
+`pnpm check` (typecheck + lint + format + docs + unit tests) before declaring work done; `pnpm test:e2e` when
 you touched routing or a rendered page.
 
 Patterns to follow: [docs/design-patterns.md](./docs/design-patterns.md). Branches, commits, PRs and
@@ -22,6 +35,13 @@ Tests **never** go in `src/`. Unit tests live in `tests/`, mirroring the source 
 (`tests/shared/lib/api.test.ts` covers `src/shared/lib/api.ts`), with explicit imports from `vitest`
 (no globals); Playwright specs in `e2e/`. Env vars are declared in `src/shared/types/env.d.ts`, read
 via `@/shared/config/env`, and validated at boot in `@/shared/config/env.validate`.
+
+Errors go to Sentry ([docs/tooling.md](./docs/tooling.md#error-reporting-sentry)). A `catch` that
+swallows an unexpected error must call `Sentry.captureException`. Never widen `dataCollection` in
+`src/shared/config/sentry.ts` unless the user asks.
+
+Asked about CVEs or vulnerabilities, or changing dependencies, Node, pnpm or GitHub Actions? Follow
+[docs/security.md](./docs/security.md) and run `pnpm security:check`. Do not answer from memory.
 
 ## Architecture — read [docs/architecture.md](./docs/architecture.md) before adding files
 
@@ -40,7 +60,7 @@ app → features → modules → shared
   domain here; never import another feature.
 - `src/shared/` — generic UI/hooks/lib/utils/types only, zero business logic, imports nothing from
   the business layers.
-- `src/shared/types/` — cross-domain types only (there is no top-level `src/types/`); domain types
+- `src/shared/types/` — cross-domain types only (there is no top-level `types/`); domain types
   stay in `modules/<domain>/types.ts` or `features/<feature>/types.ts`.
 
 Cross-layer imports use the `@/*` alias; relative imports stay inside the same module/feature.

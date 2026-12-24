@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Bracket access: these are tooling variables, not app config, so they are not
-// declared in src/types/env.d.ts and Next.js never inlines this file.
+// declared in src/shared/types/env.d.ts and Next.js never inlines this file.
 const isCI = Boolean(process.env['CI']);
 const PORT = Number(process.env['PORT'] ?? 3000);
+const BACKEND_PORT = 8099;
 const baseURL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
@@ -21,12 +22,21 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    // Test the production build: dev-only behaviour (Fast Refresh, dev overlay)
-    // makes e2e results unrepresentative.
-    command: 'pnpm build && pnpm start',
-    url: baseURL,
-    reuseExistingServer: !isCI,
-    timeout: 180_000,
-  },
+  webServer: [
+    {
+      command: `node e2e/stub-backend.mjs ${BACKEND_PORT}`,
+      url: `http://127.0.0.1:${BACKEND_PORT}/v1/trips`,
+      reuseExistingServer: false,
+    },
+    {
+      // Test the production build: dev-only behaviour (Fast Refresh, dev overlay)
+      // makes e2e results unrepresentative.
+      command: 'pnpm build && pnpm start',
+      url: baseURL,
+      env: { PORT: String(PORT), API_BASE_URL: `http://127.0.0.1:${BACKEND_PORT}/v1` },
+      // Never reuse: a server already on this port talks to another backend.
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+  ],
 });

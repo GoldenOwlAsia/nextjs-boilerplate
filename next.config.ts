@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { withSentryConfig } from '@sentry/nextjs/config';
 
 /**
  * Baseline security headers. These are the ones that are safe to apply blindly;
@@ -28,4 +29,21 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const { SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT } = process.env;
+
+/** Source maps are uploaded only when all three are set, normally in the deploy build. */
+const canUploadSourceMaps = Boolean(SENTRY_AUTH_TOKEN && SENTRY_ORG && SENTRY_PROJECT);
+
+export default withSentryConfig(nextConfig, {
+  ...(SENTRY_AUTH_TOKEN ? { authToken: SENTRY_AUTH_TOKEN } : {}),
+  ...(SENTRY_ORG ? { org: SENTRY_ORG } : {}),
+  ...(SENTRY_PROJECT ? { project: SENTRY_PROJECT } : {}),
+  silent: !process.env.CI,
+  telemetry: false,
+  sourcemaps: {
+    // Without an upload there is nothing to generate maps for, and leftover maps
+    // would publish the source code.
+    disable: !canUploadSourceMaps,
+    deleteSourcemapsAfterUpload: true,
+  },
+});

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/nextjs';
 
 import { Button } from '@/shared/components/ui/button';
 import { env } from '@/shared/config/env';
@@ -22,8 +23,10 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Replace with your error reporter (Sentry, Datadog, ...).
     console.error(error);
+    // A digest means the server threw it, and `onRequestError` already reported
+    // the original with its real message and stack.
+    if (!error.digest) Sentry.captureException(error);
   }, [error]);
 
   return (
