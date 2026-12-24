@@ -179,6 +179,41 @@ per-request nonce threaded through `proxy.ts` into the script tags; a loose one 
 provides false assurance, and a wrong one breaks production only. Add it when you add it properly —
 Next's "Content Security Policy" guide has the nonce recipe.
 
+## Error reporting (Sentry)
+
+`@sentry/nextjs`, disabled until `NEXT_PUBLIC_SENTRY_DSN` is set, so a fresh clone, CI and tests send
+nothing. `NEXT_PUBLIC_*` values are inlined by `pnpm build`: set the DSN where the app is **built**.
+
+| File                            | Role                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| `src/shared/config/sentry.ts`   | Shared options: DSN, trace sampling, what may be collected             |
+| `src/instrumentation-client.ts` | Browser init and navigation tracing                                    |
+| `src/sentry.server.config.ts`   | Node.js init, loaded by `src/instrumentation.ts`                       |
+| `src/instrumentation.ts`        | `onRequestError`: Server Components, route handlers and server actions |
+| `next.config.ts`                | `withSentryConfig`: source map upload                                  |
+
+**Catching an error hides it from Sentry.** If you handle an unexpected error yourself, as the BFF proxy
+does, call `Sentry.captureException(error)` in the `catch`. The error boundaries skip errors that have
+a `digest`, because the server already reported them.
+
+**Personal data is off by default.** SDK v11 collects user info, cookies, headers and HTTP bodies unless
+told otherwise; `dataCollection` turns those off. It is typed as `ExhaustiveDataCollection`, so an SDK
+update that adds a category fails the typecheck until someone decides on it. Do not put personal data
+in error messages: those are always sent.
+
+**Source maps** are uploaded, then deleted from the build output, only when `SENTRY_AUTH_TOKEN`,
+`SENTRY_ORG` and `SENTRY_PROJECT` are all set. The token is a secret: keep it in the CI/deploy secrets.
+Without them the build works and generates no maps.
+
+Not included: Session Replay and the feedback widget (bundle size, and replay records user screens), and
+an Edge runtime config, because no route uses Edge. Add one before you use `runtime = 'edge'`.
+
+## Claude Code permissions
+
+`.claude/settings.json` is shared with the team. It allows the project's check scripts and read-only git,
+asks before commits, pushes, destructive git and dependency changes, and denies reading real `.env*`
+files. Personal overrides go in `.claude/settings.local.json`, which is gitignored.
+
 ## Testing
 
 | Layer | Tool                     | Lives in                   | Runs in          |

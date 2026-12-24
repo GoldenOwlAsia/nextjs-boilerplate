@@ -31,6 +31,12 @@ const envSchema = z.object({
     .string()
     .refine(isAbsoluteUrl, 'must be an absolute http(s) URL — SSR has no origin to resolve against')
     .optional(),
+
+  // Empty is allowed: it is what a copied, unfilled `.env` line produces.
+  NEXT_PUBLIC_SENTRY_DSN: z
+    .string()
+    .refine((value) => value === '' || isAbsoluteUrl(value), 'must be a Sentry DSN URL, or empty')
+    .optional(),
 });
 
 export const validateEnv = (): void => {
@@ -40,6 +46,7 @@ export const validateEnv = (): void => {
     NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     API_BASE_URL: process.env.API_BASE_URL,
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
   });
 
   if (result.success) return;

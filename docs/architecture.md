@@ -41,7 +41,9 @@ it is nearly impossible to make later.
 
 ```text
 src/
-├── instrumentation.ts          # server boot hook — validates env, wires tracing
+├── instrumentation.ts          # server boot hook — validates env, starts Sentry
+├── instrumentation-client.ts   # browser boot hook — starts Sentry
+├── sentry.server.config.ts     # Sentry init for the Node.js runtime
 │
 ├── app/                        # routing only — no business logic
 │   ├── layout.tsx

@@ -29,6 +29,12 @@ export const env = {
   /** Canonical origin of this app. Used for metadata, OG images, sitemaps. */
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
 
+  /** Sentry project DSN. Empty counts as unset, which disables error reporting. */
+  sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
+
+  /** Separates staging from production in Sentry; both run with NODE_ENV=production. */
+  sentryEnvironment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT || undefined,
+
   isProduction: process.env.NODE_ENV === 'production',
   isDevelopment: process.env.NODE_ENV === 'development',
   isTest: process.env.NODE_ENV === 'test',

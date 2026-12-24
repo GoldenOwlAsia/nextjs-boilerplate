@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
 
 import { env } from '@/shared/config/env';
 
@@ -86,6 +87,8 @@ const proxy = async (request: NextRequest, context: RouteContext<'/api/[...path]
     );
   } catch (error) {
     console.error('[api proxy]', error);
+    // Handled here, so `onRequestError` never sees it.
+    Sentry.captureException(error);
 
     return Response.json({ message: 'Proxy is misconfigured' }, { status: 500 });
   }
@@ -114,6 +117,7 @@ const proxy = async (request: NextRequest, context: RouteContext<'/api/[...path]
     });
   } catch (error) {
     console.error('[api proxy] upstream request failed', error);
+    Sentry.captureException(error);
 
     return Response.json({ message: 'Upstream request failed' }, { status: 502 });
   }

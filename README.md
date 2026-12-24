@@ -4,7 +4,7 @@ Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind v4 · TanSt
 nuqs · zod + react-hook-form · shadcn/ui + cnfast.
 
 Feature-based architecture with layer boundaries enforced by ESLint, a BFF proxy route, boot-time env
-validation, security headers, unit + e2e tests, and CI.
+validation, Sentry error reporting, security headers, unit + e2e tests, and CI.
 
 ## Getting started
 
@@ -37,14 +37,16 @@ check; do not continue until it passes.
 4. **Install.** `pnpm install --frozen-lockfile`. Check: exits 0 and `pnpm-lock.yaml` is unchanged
    (`git status` shows no lockfile diff). Do not approve postinstall builds for `sharp` or
    `unrs-resolver`; `pnpm-workspace.yaml` ignores them on purpose.
-5. **Environment.** `cp .env.example .env.local`, then set the three variables. Never commit
+5. **Environment.** `cp .env.example .env.local`, then set the variables below. Never commit
    `.env.local`; never read env vars outside `src/shared/config/env.ts`.
 
-   | Variable                   | Meaning                                                                         |
-   | -------------------------- | ------------------------------------------------------------------------------- |
-   | `NEXT_PUBLIC_SITE_URL`     | Canonical origin of this app (`http://localhost:3000` locally)                  |
-   | `NEXT_PUBLIC_API_BASE_URL` | Base URL the browser calls. Keep `/api` to go through the BFF proxy             |
-   | `API_BASE_URL`             | Absolute backend origin used by the server. Must **not** point back at this app |
+   | Variable                         | Meaning                                                                         |
+   | -------------------------------- | ------------------------------------------------------------------------------- |
+   | `NEXT_PUBLIC_SITE_URL`           | Canonical origin of this app (`http://localhost:3000` locally)                  |
+   | `NEXT_PUBLIC_API_BASE_URL`       | Base URL the browser calls. Keep `/api` to go through the BFF proxy             |
+   | `API_BASE_URL`                   | Absolute backend origin used by the server. Must **not** point back at this app |
+   | `NEXT_PUBLIC_SENTRY_DSN`         | Sentry project DSN. Optional: empty disables error reporting                    |
+   | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Optional environment name shown in Sentry, e.g. `staging`                       |
 
    Ask the user for the real `API_BASE_URL`; if they have no backend yet, keep the placeholder (pages
    that do not call the API still work). Check: the app boots without an env validation error.
@@ -94,7 +96,9 @@ First e2e run needs the browser once: `pnpm exec playwright install chromium`.
 
 ```text
 src/
-├── instrumentation.ts   server boot hook (env validation, tracing)
+├── instrumentation.ts   server boot hook (env validation, Sentry)
+├── instrumentation-client.ts  browser boot hook (Sentry)
+├── sentry.server.config.ts    Sentry init for the Node.js runtime
 ├── app/                 routing, layouts, providers, error/not-found, api/ (BFF proxy)
 ├── features/            user-facing workflows (compose multiple modules)
 ├── modules/             isolated business domains

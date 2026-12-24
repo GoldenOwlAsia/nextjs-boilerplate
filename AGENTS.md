@@ -23,6 +23,10 @@ Tests **never** go in `src/`. Unit tests live in `tests/`, mirroring the source 
 (no globals); Playwright specs in `e2e/`. Env vars are declared in `src/shared/types/env.d.ts`, read
 via `@/shared/config/env`, and validated at boot in `@/shared/config/env.validate`.
 
+Errors go to Sentry ([docs/tooling.md](./docs/tooling.md#error-reporting-sentry)). A `catch` that
+swallows an unexpected error must call `Sentry.captureException`. Never widen `dataCollection` in
+`src/shared/config/sentry.ts` unless the user asks.
+
 ## Architecture — read [docs/architecture.md](./docs/architecture.md) before adding files
 
 Feature-based layers with a one-way dependency direction, enforced by ESLint
