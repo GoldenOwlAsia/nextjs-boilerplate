@@ -5,29 +5,30 @@ to, and keep formatting out of diffs entirely.
 
 ## Scripts
 
-| Command             | What it does                                          |
-| ------------------- | ----------------------------------------------------- |
-| `pnpm dev`          | Dev server (Turbopack)                                |
-| `pnpm build`        | Production build                                      |
-| `pnpm start`        | Serve the production build                            |
-| `pnpm typecheck`    | `tsc --noEmit`                                        |
-| `pnpm lint`         | ESLint                                                |
-| `pnpm lint:fix`     | ESLint with `--fix`                                   |
-| `pnpm format`       | Prettier write                                        |
-| `pnpm format:check` | Prettier check                                        |
-| `pnpm test`         | Vitest, once                                          |
-| `pnpm test:watch`   | Vitest in watch mode                                  |
-| `pnpm test:e2e`     | Playwright (builds and starts the app itself)         |
-| `pnpm check`        | typecheck + lint + format + unit tests — what CI runs |
+| Command                   | What it does                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm dev`                | Dev server (Turbopack)                                                               |
+| `pnpm build`              | Production build                                                                     |
+| `pnpm start`              | Serve the production build                                                           |
+| `pnpm typecheck`          | `tsc --noEmit`                                                                       |
+| `pnpm lint`               | ESLint                                                                               |
+| `pnpm lint:fix`           | ESLint with `--fix`                                                                  |
+| `pnpm format`             | Prettier write                                                                       |
+| `pnpm format:check`       | Prettier check                                                                       |
+| `pnpm test`               | Vitest, once                                                                         |
+| `pnpm test:watch`         | Vitest in watch mode                                                                 |
+| `pnpm test:e2e`           | Playwright (builds and starts the app itself)                                        |
+| `pnpm check`              | typecheck + lint + format + docs + unit tests                                        |
+| `pnpm docs:check`         | Docs match the code: links, paths, scripts, variables, versions, module READMEs      |
+| `pnpm ui add <component>` | Adds a shadcn/ui component                                                           |
+| `pnpm audit:prod`         | Known CVEs in production dependencies                                                |
+| `pnpm security:check`     | Known CVEs in dependencies, pnpm, Actions and Node: see [security.md](./security.md) |
 
 ## Node version
 
-Pinned in `.nvmrc` (22.23.4, the October 2026 security release) and `engines` (`>=22.23.4`); CI reads `.nvmrc`. Use `nvm use` after
-cloning.
-
-Node 20 reached end of life in April 2026, and it is not merely a policy matter here: jsdom 30
-depends on an undici build that needs `webidl.util.markAsUncloneable`, which Node 20 does not have —
-the unit suite fails to start. Run this project on 22.
+Pinned in `.nvmrc` (26.15.1, the Active LTS line, supported until April 2029) and `engines`
+(`>=26.15.1`); CI reads `.nvmrc`. Use `nvm use` after cloning. Node 26 no longer ships corepack, so
+install pnpm with `npm i -g pnpm@10`.
 
 > `pnpm typecheck` runs `next typegen` first, on purpose. `tsconfig.json` includes
 > `.next/types/**/*.ts`, and Next generates the `PageProps` / `LayoutProps` / `RouteContext` globals
@@ -77,14 +78,16 @@ through `shared/config/env.ts`, never directly.
 
 ## ESLint
 
-`eslint.config.mjs`, flat config, four layers in order:
+`eslint.config.mjs`, flat config, five layers in order:
 
 1. `eslint-config-next/core-web-vitals` + `/typescript` — Next, React, hooks, a11y, import.
 2. `project/typescript` — `consistent-type-imports`, `no-explicit-any`, `no-unused-vars` with a `^_`
    escape hatch.
 3. `project/architecture-boundaries` — the layer rules from
    [architecture.md](./architecture.md#1-the-one-rule).
-4. `eslint-config-prettier` — **last**, so no stylistic rule can fight the formatter.
+4. `project/conventions` — naming, file layout and code style, listed in
+   [conventions.md](./conventions.md). The layout rule is ours: `eslint-rules/file-layout.mjs`.
+5. `eslint-config-prettier` — **last**, so no stylistic rule can fight the formatter.
 
 The boundary rule is `import/no-restricted-paths`, which matches on _resolved file paths_. That
 matters: a path-string rule like `no-restricted-imports` only sees the literal specifier, so
@@ -211,8 +214,8 @@ an Edge runtime config, because no route uses Edge. Add one before you use `runt
 ## Claude Code permissions
 
 `.claude/settings.json` is shared with the team. It allows the project's check scripts and read-only git,
-asks before commits, pushes, destructive git and dependency changes, and denies reading real `.env*`
-files. Personal overrides go in `.claude/settings.local.json`, which is gitignored.
+asks before commits, pushes, destructive git and dependency changes, denies reading real `.env*` files
+and turns off the co-author trailer. Personal overrides go in `.claude/settings.local.json`, which is gitignored.
 
 ## Testing
 
@@ -232,6 +235,9 @@ Testing something that is not exported is a signal, not an obstacle: `shouldRetr
 `resolveProxyTarget` were both lifted out of their enclosing config/handler so the _policy_ could be
 tested without booting the thing around it.
 
+The e2e tests need no real backend: Playwright starts `e2e/stub-backend.mjs` and points `API_BASE_URL`
+at it. Extend the stub when a test needs a new endpoint.
+
 Playwright's `webServer` runs `pnpm build && pnpm start` rather than `next dev`, because Fast Refresh
 and the dev overlay make dev-server e2e results unrepresentative. `forbidOnly` is on in CI so a
 stray `test.only` fails the run instead of quietly skipping the suite.
@@ -245,9 +251,13 @@ spec is the only thing that actually proves `not-found.tsx` is wired.
 
 `.github/workflows/ci.yml`, two jobs on every push to `main` and every PR:
 
-- **check** — install (frozen lockfile) → `pnpm check` → `pnpm build`
+- **check** — install (frozen lockfile) → `pnpm audit:prod` → `pnpm check` → `pnpm build`
 - **e2e** — install → `playwright install --with-deps chromium` → `pnpm test:e2e`, uploading the HTML
   report as an artifact
+
+`.github/workflows/pull-request.yml` checks the commit format and that docs changed with `src/`.
+`.github/workflows/security.yml` runs `pnpm security:check` every Monday, because advisories appear
+without any change here. All workflows have a read-only token.
 
 Concurrency is grouped per ref with `cancel-in-progress`, so a new push supersedes the running job.
 Node comes from `.nvmrc` — one source of truth for local and CI.

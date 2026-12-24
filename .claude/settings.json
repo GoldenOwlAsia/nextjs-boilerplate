@@ -1,5 +1,9 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "allow": [
       "Bash(pnpm check)",
@@ -8,12 +12,14 @@
       "Bash(pnpm lint:fix)",
       "Bash(pnpm format)",
       "Bash(pnpm format:check)",
+      "Bash(pnpm docs:check)",
       "Bash(pnpm test)",
       "Bash(pnpm test *)",
       "Bash(pnpm test:e2e)",
       "Bash(pnpm test:e2e *)",
       "Bash(pnpm build)",
       "Bash(pnpm audit:prod)",
+      "Bash(pnpm security:check)",
       "Bash(pnpm install --frozen-lockfile)",
       "Bash(pnpm why *)",
       "Bash(git status)",

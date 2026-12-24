@@ -72,7 +72,7 @@ export default function DashboardPage() {
 ```
 
 ```tsx
-// features/user-dashboard/components/DashboardScreen.tsx
+// features/user-dashboard/components/dashboard-screen.tsx
 'use client';
 
 import { use } from 'react';
@@ -203,10 +203,15 @@ server   ───────────────────────�
 stay first-party (no `SameSite=None`, no token in `localStorage`), and there is no CORS to configure.
 
 The proxy is intentionally boring — `fetch`, not the axios client, because it must not inherit
-interceptors that reshape errors. It strips hop-by-hop headers, refuses `..` segments, and refuses a
-target whose origin equals the app's own (a self-referential `API_BASE_URL` would otherwise loop
+interceptors that reshape errors. It strips hop-by-hop headers, refuses `..` segments (also
+encoded ones), encodes every segment again, and refuses a target whose origin equals the app's own (a self-referential `API_BASE_URL` would otherwise loop
 until the process runs out of sockets). Request bodies are buffered rather than streamed; if you
 upload large files, switch it to `request.body` with `duplex: 'half'`.
+
+It also refuses writes started by another origin, sibling subdomains included (`Sec-Fetch-Site`, or `Origin` in older browsers),
+because it forwards cookies. A provider that posts back to you from its own site, such as a payment or
+OAuth `form_post` callback, needs its own route handler that verifies the provider's signature. The
+policy is in `src/shared/lib/proxy-policy.ts`.
 
 Server-side calls skip the hop entirely: going through your own proxy would burn a request slot on
 the same process that is trying to render. Set `API_BASE_URL` to the backend, not to this app.
@@ -236,9 +241,12 @@ Server Component.
 ```ts
 export const searchTrips = async (
   filters: TripFilters,
-  { client = api, signal }: { client?: AxiosInstance; signal?: AbortSignal } = {},
-): Promise<Trip[]> => {
-  const { data } = await client.get<ApiResponse<Trip[]>>('/trips', { params: filters, signal });
+  { client = api, signal }: RequestOptions = {},
+): Promise<Paginated<Trip>> => {
+  const { data } = await client.get<ApiResponse<Paginated<Trip>>>('/trips', {
+    params: filters,
+    ...(signal ? { signal } : {}),
+  });
 
   return data.data;
 };
@@ -261,17 +269,18 @@ export const qkTrip = {
   detail: (id: string) => [...qkTrip.root, 'detail', { id }] as const,
 };
 
-export const tripDetailQueryOptions = (id: string) =>
+export const tripDetailQueryOptions = (id: string, client?: AxiosInstance) =>
   queryOptions({
     queryKey: qkTrip.detail(id),
-    queryFn: () => getTripById(id),
+    queryFn: () => getTripById(id, client),
   });
 
-export const tripListQueryOptions = (filters: TripFilters) =>
+// `client` is for the server prefetch only, so it is not part of the key.
+export const tripListQueryOptions = (filters: TripFilters, client?: AxiosInstance) =>
   queryOptions({
     queryKey: qkTrip.list(filters),
-    queryFn: ({ signal }) => searchTrips(filters, { signal }),
-    placeholderData: (previous) => previous, // keep the old page visible while paging
+    queryFn: ({ signal }) => searchTrips(filters, { client, signal }),
+    placeholderData: keepPreviousData, // keep the old page visible while paging
   });
 ```
 
@@ -323,7 +332,8 @@ achieve what one promise prop already does.
 export const hydrateTripDetail = async (id: string) => {
   const queryClient = getQueryClient();
 
-  await queryClient.prefetchQuery(tripDetailQueryOptions(id));
+  // Without the server client, the relative `/api` base URL fails during SSR.
+  await queryClient.prefetchQuery(tripDetailQueryOptions(id, await getServerApi()));
 
   return dehydrate(queryClient);
 };
@@ -347,6 +357,10 @@ The client then subscribes with the same options object and renders with data on
 ```tsx
 const { data: trip } = useSuspenseQuery(tripDetailQueryOptions(tripId));
 ```
+
+`src/modules/trip/hydrate/trip.hydrate.ts` is the working version for a list. It uses `useQuery` on the
+client, not `useSuspenseQuery`, so a failed prefetch shows the screen's own error state instead of
+`error.tsx`.
 
 What goes wrong here:
 
@@ -445,14 +459,15 @@ export default async function TripsPage({ searchParams }: PageProps<'/trips'>) {
 
 ```tsx
 // client: read and write the same keys
-const [filters, setFilters] = useQueryStates(tripSearchParams, { shallow: false });
-const { data } = useSuspenseQuery(tripListQueryOptions(filters));
+const [filters, setFilters] = useQueryStates(tripSearchParams);
+const { data } = useQuery(tripListQueryOptions(filters));
 ```
 
 - **The parsed search params are the query key.** URL → filters → key → cache. Never keep a second
   copy in `useState`.
-- **`shallow: false`** re-runs the Server Component — required when the server prefetches from the
-  URL. Leave it default (`true`) for pure client-side filtering; it is much faster.
+- **Keep the default `shallow: true` when TanStack Query owns the list.** The browser fetches the new
+  key itself; `shallow: false` would make the server prefetch the same data a second time. Use it only
+  when a Server Component renders from the URL (Path A).
 - **Reset `page` on every filter change**, or the user lands on page 7 of a 2-page result.
 - Throttle text inputs with `limitUrlUpdates` rather than debouncing the query — the URL is what
   everything else derives from.
@@ -467,14 +482,14 @@ the moment the URL drives repeated refetches of the same shape, you want a cache
 
 `shared/lib/query-client.ts`:
 
-| Setting                | Value           | Why                                                      |
-| ---------------------- | --------------- | -------------------------------------------------------- |
-| `staleTime`            | 60s             | Stops the post-hydration double fetch                    |
-| `gcTime`               | 5min            | Back-navigation renders from cache                       |
-| `refetchOnWindowFocus` | `false`         | Alt-tabbing is not a user intent to refetch              |
-| `retry`                | 2, never on 4xx | Client errors don't improve with repetition              |
-| `mutations.retry`      | `false`         | Retrying a non-idempotent write is how you double-charge |
-| `shouldDehydrateQuery` | + pending       | Streamed pages resume server-started requests            |
+| Setting                | Value                                              | Why                                                                  |
+| ---------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
+| `staleTime`            | 60s                                                | Stops the post-hydration double fetch                                |
+| `gcTime`               | 5min                                               | Back-navigation renders from cache                                   |
+| `refetchOnWindowFocus` | `false`                                            | Alt-tabbing is not a user intent to refetch                          |
+| `retry`                | 2 in the browser, never on 4xx; none on the server | Client errors don't improve with repetition; retries would delay SSR |
+| `mutations.retry`      | `false`                                            | Retrying a non-idempotent write is how you double-charge             |
+| `shouldDehydrateQuery` | + pending                                          | Streamed pages resume server-started requests                        |
 
 Override per query where the domain calls for it (a live dashboard wants `staleTime: 0` and a
 `refetchInterval`); don't loosen the global defaults to fix one screen.

@@ -23,7 +23,9 @@ const makeQueryClient = (): QueryClient =>
         staleTime: 60_000,
         gcTime: 5 * 60_000,
         refetchOnWindowFocus: false,
-        retry: shouldRetryQuery,
+        // Never on the server: retry delays would hold the response back, and the
+        // browser fetches whatever the prefetch missed.
+        retry: isServer ? false : shouldRetryQuery,
       },
       mutations: {
         retry: false,

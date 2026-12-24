@@ -56,7 +56,7 @@ src/
 │   │   ├── health/route.ts     # liveness probe
 │   │   └── [...path]/route.ts  # BFF proxy to the backend
 │   ├── (public)/page.tsx
-│   └── (dashboard)/
+│   └── (dashboard)/trips/page.tsx  # example route
 │
 ├── features/                   # workflows that compose modules
 │   └── <feature>/
@@ -84,7 +84,7 @@ src/
 │   │   ├── ui/                 # shadcn primitives (Button, ...)
 │   │   └── layout/             # Header, Sidebar, PageShell
 │   ├── hooks/
-│   ├── lib/                    # api.ts, api.server.ts, query-client.ts,
+│   ├── lib/                    # api.ts, api.server.ts, proxy-policy.ts, query-client.ts,
 │   │                           # search-params.ts, form.ts, utils.ts (cn)
 │   ├── utils/
 │   ├── constants/              # site.ts
@@ -93,7 +93,8 @@ src/
 │
 tests/                          # unit tests, mirroring the src/ tree
 ├── setup.ts
-├── app/
+├── features/
+├── modules/
 └── shared/
 e2e/                            # Playwright specs
 ```
@@ -102,6 +103,9 @@ e2e/                            # Playwright specs
 (`tests/shared/lib/api.test.ts` covers `src/shared/lib/api.ts`), so the path tells you what a spec
 covers, and shipping code is never interleaved with things that never ship. `e2e/` is Playwright's,
 at the repo root by convention.
+
+Every module and feature also has a `README.md` with its rules and files. The allowed folders and file
+names are in [conventions.md](./conventions.md); `src/modules/trip/` is the reference.
 
 Organize by domain, not by file kind. A top-level `components/` or `services/` folder for the whole
 app looks tidy on day one and tells you nothing on day ninety: you can no longer see what the system
@@ -216,16 +220,17 @@ ESLint rejects it.
 
 Current contents worth knowing:
 
-| File                          | Purpose                                                |
-| ----------------------------- | ------------------------------------------------------ |
-| `shared/config/env.ts`        | The only place that reads `process.env`                |
-| `shared/lib/api.ts`           | axios instance + `ApiError`; the transport boundary    |
-| `shared/lib/api.server.ts`    | Server client: forwards cookies, absolute base URL     |
-| `shared/lib/query-client.ts`  | `QueryClient` factory and defaults (server vs browser) |
-| `shared/lib/search-params.ts` | Generic list URL state (`page`, `limit`, `q`, `sort`)  |
-| `shared/lib/form.ts`          | Maps `ApiError.details` onto react-hook-form fields    |
-| `shared/lib/utils.ts`         | `cn()` — class merging via cnfast, see styling.md      |
-| `shared/constants/site.ts`    | Product name/description/URL used by metadata          |
+| File                          | Purpose                                                    |
+| ----------------------------- | ---------------------------------------------------------- |
+| `shared/config/env.ts`        | The only place that reads `process.env`                    |
+| `shared/lib/api.ts`           | axios instance + `ApiError`; the transport boundary        |
+| `shared/lib/api.server.ts`    | Server client: forwards cookies, absolute base URL         |
+| `shared/lib/proxy-policy.ts`  | What the BFF proxy refuses: traversal, cross-origin writes |
+| `shared/lib/query-client.ts`  | `QueryClient` factory and defaults (server vs browser)     |
+| `shared/lib/search-params.ts` | Generic list URL state (`page`, `limit`, `q`, `sort`)      |
+| `shared/lib/form.ts`          | Maps `ApiError.details` onto react-hook-form fields        |
+| `shared/lib/utils.ts`         | `cn()` — class merging via cnfast, see styling.md          |
+| `shared/constants/site.ts`    | Product name/description/URL used by metadata              |
 
 See [data-fetching.md](./data-fetching.md) for how these fit together.
 

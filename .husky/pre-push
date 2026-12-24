@@ -1,0 +1,10 @@
+# stdin: <local ref> <local sha> <remote ref> <remote sha>
+while read -r _ _ remote_ref remote_sha; do
+  # An all-zero sha means the branch does not exist yet: the first push of a new repo.
+  if [ "$remote_ref" = "refs/heads/main" ] && [ -n "$(echo "$remote_sha" | tr -d 0)" ]; then
+    echo "Do not push to main. Open a pull request (docs/git-flow.md)." >&2
+    exit 1
+  fi
+done
+
+pnpm check

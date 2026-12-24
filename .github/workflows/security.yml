@@ -1,0 +1,27 @@
+name: Security
+
+# Advisories appear without any change here, so a pull request check alone misses them.
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Known CVEs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - run: pnpm security:check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

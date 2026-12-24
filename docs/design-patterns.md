@@ -70,7 +70,8 @@ app  →  features  →  modules  →  shared
 
 - **Where:** `src/app/api/[...path]/route.ts`.
 - **Rule:** the browser calls `/api/*`; the server forwards to the private backend. The backend
-  origin stays out of the client and there is no CORS to configure. `API_BASE_URL` must never point
+  origin stays out of the client and there is no CORS to configure. What it refuses (path traversal,
+  cross-origin writes) is in `src/shared/lib/proxy-policy.ts`. `API_BASE_URL` must never point
   back at this app.
 
 ## 7. Query options factory and key factory
@@ -170,15 +171,19 @@ hydrate/<domain>.hydrate.ts   server prefetch + dehydrate
 
 ## Adding a new domain — the recipe
 
-1. Create `src/modules/<domain>/` with only the folders you need (`components/`, `services/`,
+1. Open `src/modules/trip/` and `src/features/trip-search/`: every step below has a working example
+   there. File names are fixed by [conventions.md](./conventions.md).
+2. Create `src/modules/<domain>/` with only the folders you need (`components/`, `services/`,
    `hydrate/`, `hooks/`, `validators/`, `types.ts`). ESLint zones pick the new module up
    automatically; restart your editor's ESLint server so it does too.
-2. Write `services/<domain>.api.ts` (transport only), then `services/<domain>.query.ts` (`qk<Domain>`,
+3. Write `services/<domain>.api.ts` (transport only), then `services/<domain>.query.ts` (`qk<Domain>`,
    `queryOptions`, mutations), then `hydrate/<domain>.hydrate.ts` if a route prefetches it.
-3. Put zod schemas in `validators/` and domain types in `types.ts`.
-4. If a screen combines this domain with another, create `features/<workflow>/` — a verb phrase, not
+4. Put zod schemas in `validators/` and domain types in `types.ts`.
+5. If a screen combines this domain with another, create `features/<workflow>/` — a verb phrase, not
    the domain's name — and compose there.
-5. Add the route in `src/app/…/page.tsx`: start the data, render the feature or module component.
-6. Add unit tests under `tests/` mirroring the paths, and an e2e spec if a route changed.
-7. Run `pnpm check` (and `pnpm test:e2e` for a rendered page) before opening the PR — see
+6. Add the route in `src/app/…/page.tsx`: start the data, render the feature or module component.
+7. Write `README.md` in the module and the feature (rules, endpoints, files) and add both to
+   [project.md](./project.md).
+8. Add unit tests under `tests/` mirroring the paths, and an e2e spec if a route changed.
+9. Run `pnpm check` (and `pnpm test:e2e` for a rendered page) before opening the PR — see
    [git-flow.md](./git-flow.md).
